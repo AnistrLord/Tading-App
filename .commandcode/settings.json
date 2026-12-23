@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "allow": [
+      "Shell(npx eslint app/about-us/page.tsx app/career/page.tsx app/currency-converter/page.tsx app/app/page.tsx app/app/signup/page.tsx components/currency-converter.tsx 2>&1)",
+      "Shell(npx next build 2>&1)",
+      "Shell(npx eslint app/layout.tsx lib/auth-context.tsx components/site-header.tsx app/app/page.tsx components/signup-form.tsx 2>&1)",
+      "Shell(npx eslint app/app/page.tsx app/app/signup/page.tsx 2>&1)",
+      "Shell(npx eslint app/about-us/page.tsx app/career/page.tsx app/currency-converter/page.tsx app/app/page.tsx app/app/signup/page.tsx 2>&1)",
+      "Shell(npx eslint components/ui/button.tsx components/ui/card.tsx components/ui/input.tsx components/ui/label.tsx components/ui/select.tsx 2>&1)",
+      "Shell(rmdir:*)",
+      "Shell(npx eslint components/ui/sparkles-text.tsx components/ui/animated-shiny-text.tsx components/ui/button.tsx 2>&1)",
+      "Shell(npx eslint components app 2>&1)",
+      "Shell(npx eslint app lib components 2>&1)",
+      "Shell(npx next start -p 3100)",
+      "Shell(npm:*)",
+      "powershell",
+      "Shell(kill:*)",
+      "Shell(npx next dev --port 3000)",
+      "Shell(agent-browser:*)"
+    ],
+    "deny": [],
+    "defaultMode": "default"
+  },
+  "tasteLearning": false
+}
