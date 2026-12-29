@@ -106,7 +106,7 @@ export default function CurrencyConverterPage() {
               <TradingViewSymbolOverview symbol="FX:EURUSD" className="h-[320px]" />
             </div>
             <div className="border border-border rounded-xl p-4 bg-card/60 backdrop-blur-sm hover-lift">
-              <TradingViewSymbolOverview symbol="FX:GBPUSD" className="h-[320px]" />
+              <TradingViewSymbolOverview symbol="FX_IDC:GBPUSD" className="h-[320px]" />
             </div>
           </div>
         </BlurFade>

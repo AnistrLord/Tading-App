@@ -55,7 +55,7 @@ export function TradingViewTickerTape({
     script.innerHTML = JSON.stringify({
       symbols: [
         { proName: "FX:EURUSD", title: "EUR/USD" },
-        { proName: "FX:GBPUSD", title: "GBP/USD" },
+        { proName: "FX_IDC:GBPUSD", title: "GBP/USD" },
         { proName: "FX:USDJPY", title: "USD/JPY" },
         { proName: "COINBASE:BTCUSD", title: "BTC/USD" },
         { proName: "COINBASE:ETHUSD", title: "ETH/USD" },

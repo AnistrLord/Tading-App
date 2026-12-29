@@ -67,7 +67,7 @@ export function TradingViewMarketOverview({
           title: "Forex",
           symbols: [
             { s: "FX:EURUSD", d: "EUR/USD" },
-            { s: "FX:GBPUSD", d: "GBP/USD" },
+            { s: "FX_IDC:GBPUSD", d: "GBP/USD" },
             { s: "FX:USDJPY", d: "USD/JPY" },
             { s: "FX:AUDUSD", d: "AUD/USD" },
             { s: "FX:USDCAD", d: "USD/CAD" },

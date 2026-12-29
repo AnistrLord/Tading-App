@@ -16,7 +16,7 @@ export const FOREX_ASSETS: MarketAsset[] = [
   { kind: "forex", label: "XPT / USD", pair: "XPT/USD", symbol: "XPTUSD", tvSymbol: "TVC:PLATINUM", base: "XPT", quote: "USD" },
   { kind: "forex", label: "XPD / USD", pair: "XPD/USD", symbol: "XPDUSD", tvSymbol: "TVC:PALLADIUM", base: "XPD", quote: "USD" },
   { kind: "forex", label: "EUR / USD", pair: "EUR/USD", symbol: "EURUSD", tvSymbol: "FX:EURUSD", base: "EUR", quote: "USD" },
-  { kind: "forex", label: "GBP / USD", pair: "GBP/USD", symbol: "GBPUSD", tvSymbol: "FX:GBPUSD", base: "GBP", quote: "USD" },
+  { kind: "forex", label: "GBP / USD", pair: "GBP/USD", symbol: "GBPUSD", tvSymbol: "FX_IDC:GBPUSD", base: "GBP", quote: "USD" },
   { kind: "forex", label: "USD / JPY", pair: "USD/JPY", symbol: "USDJPY", tvSymbol: "FX:USDJPY", base: "USD", quote: "JPY" },
   { kind: "forex", label: "AUD / USD", pair: "AUD/USD", symbol: "AUDUSD", tvSymbol: "FX:AUDUSD", base: "AUD", quote: "USD" },
   { kind: "forex", label: "USD / CAD", pair: "USD/CAD", symbol: "USDCAD", tvSymbol: "FX:USDCAD", base: "USD", quote: "CAD" },
