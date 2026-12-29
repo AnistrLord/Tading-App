@@ -66,12 +66,12 @@ export function TradingViewMarketOverview({
         {
           title: "Forex",
           symbols: [
-            { s: "FX:EURUSD", d: "EUR/USD" },
+            { s: "FX_IDC:EURUSD", d: "EUR/USD" },
             { s: "FX_IDC:GBPUSD", d: "GBP/USD" },
-            { s: "FX:USDJPY", d: "USD/JPY" },
-            { s: "FX:AUDUSD", d: "AUD/USD" },
-            { s: "FX:USDCAD", d: "USD/CAD" },
-            { s: "FX:USDCHF", d: "USD/CHF" },
+            { s: "FX_IDC:USDJPY", d: "USD/JPY" },
+            { s: "FX_IDC:AUDUSD", d: "AUD/USD" },
+            { s: "FX_IDC:USDCAD", d: "USD/CAD" },
+            { s: "FX_IDC:USDCHF", d: "USD/CHF" },
           ],
           originalTitle: "Forex",
         },

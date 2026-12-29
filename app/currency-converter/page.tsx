@@ -103,7 +103,7 @@ export default function CurrencyConverterPage() {
           </div>
           <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="border border-border rounded-xl p-4 bg-card/60 backdrop-blur-sm hover-lift">
-              <TradingViewSymbolOverview symbol="FX:EURUSD" className="h-[320px]" />
+              <TradingViewSymbolOverview symbol="FX_IDC:EURUSD" className="h-[320px]" />
             </div>
             <div className="border border-border rounded-xl p-4 bg-card/60 backdrop-blur-sm hover-lift">
               <TradingViewSymbolOverview symbol="FX_IDC:GBPUSD" className="h-[320px]" />
