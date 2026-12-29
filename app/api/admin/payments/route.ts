@@ -19,6 +19,7 @@ export async function GET(request: NextRequest) {
   const filter: Record<string, unknown> = {};
   if (status) filter.status = status;
   if (type === "deposit" || type === "withdrawal") filter.type = type;
+  if (type === "deposit") filter.adminhide = { $ne: true };
 
   const [payments, pendingCount] = await Promise.all([
     PaymentRequest.find(filter).select(PAYMENT_LIST_SELECT).sort({ createdAt: -1 }).lean().exec(),

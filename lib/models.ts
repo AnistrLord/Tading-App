@@ -94,6 +94,7 @@ export interface IPaymentRequest extends Document {
   payoutMethod?: "upi" | "bank";
   payoutDetails?: string;
   adminNote?: string;
+  adminhide?: boolean;
   reviewedBy?: mongoose.Types.ObjectId;
   reviewedAt?: Date;
   fundsLocked?: boolean;
@@ -195,6 +196,7 @@ const PaymentRequestSchema = new Schema<IPaymentRequest>({
   payoutMethod: { type: String, enum: ["upi", "bank"] },
   payoutDetails: { type: String },
   adminNote: { type: String },
+  adminhide: { type: Boolean, default: false },
   reviewedBy: { type: Schema.Types.ObjectId, ref: "User" },
   reviewedAt: { type: Date },
   fundsLocked: { type: Boolean, default: false },

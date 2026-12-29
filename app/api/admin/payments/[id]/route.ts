@@ -18,11 +18,44 @@ export async function PATCH(
     return NextResponse.json({ error: "Invalid payment id" }, { status: 400 });
   }
 
-  let body: { status?: string; adminNote?: string };
+  let body: { status?: string; adminNote?: string; adminhide?: boolean };
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  if (body.adminhide !== undefined) {
+    if (
+      body.adminhide !== true ||
+      body.status !== undefined ||
+      body.adminNote !== undefined
+    ) {
+      return NextResponse.json(
+        { error: "adminhide can only be set to true on its own" },
+        { status: 400 }
+      );
+    }
+
+    await connectToDatabase();
+    const payment = await PaymentRequest.findOneAndUpdate(
+      { _id: id, type: "deposit" },
+      { $set: { adminhide: true, updatedAt: new Date() } },
+      { new: true }
+    )
+      .select("_id adminhide")
+      .exec();
+
+    if (!payment) {
+      return NextResponse.json(
+        { error: "Deposit request not found" },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json({
+      payment: { _id: String(payment._id), adminhide: payment.adminhide },
+    });
   }
 
   if (body.status !== "approved" && body.status !== "rejected") {

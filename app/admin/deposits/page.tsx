@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Wallet } from "lucide-react";
@@ -17,6 +17,7 @@ interface DepositRequest {
   payoutMethod?: string;
   payoutDetails?: string;
   status?: "pending" | "approved" | "rejected";
+  adminhide?: boolean;
   screenshotMimeType?: string;
   createdAt: string;
   userId?: {
@@ -46,6 +47,10 @@ export default function AdminDepositsPage() {
   const [rejectTarget, setRejectTarget] = useState<DepositRequest | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [rejectError, setRejectError] = useState<string | null>(null);
+  const [hideTarget, setHideTarget] = useState<DepositRequest | null>(null);
+  const [hideError, setHideError] = useState<string | null>(null);
+  const hideHoldTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hideHoldStart = useRef<{ x: number; y: number } | null>(null);
 
   const isAdmin =
     user?.role === "admin" || user?.email?.toLowerCase().includes("admin");
@@ -60,7 +65,8 @@ export default function AdminDepositsPage() {
       }
       const data = await res.json();
       const deposits = (data.payments || []).filter(
-        (p: { type: string }) => p.type === "deposit"
+        (p: { type: string; adminhide?: boolean }) =>
+          p.type === "deposit" && p.adminhide !== true
       );
       setRequests(deposits);
     } catch {
@@ -69,6 +75,40 @@ export default function AdminDepositsPage() {
       setLoading(false);
     }
   }, []);
+
+  const clearHideHold = useCallback(() => {
+    if (hideHoldTimer.current !== null) {
+      clearTimeout(hideHoldTimer.current);
+      hideHoldTimer.current = null;
+    }
+    hideHoldStart.current = null;
+  }, []);
+
+  const startHideHold = (
+    event: PointerEvent<HTMLTableRowElement>,
+    request: DepositRequest
+  ) => {
+    if (event.pointerType !== "touch") return;
+    clearHideHold();
+    hideHoldStart.current = { x: event.clientX, y: event.clientY };
+    hideHoldTimer.current = setTimeout(() => {
+      hideHoldTimer.current = null;
+      hideHoldStart.current = null;
+      setHideError(null);
+      setHideTarget(request);
+    }, 550);
+  };
+
+  const moveHideHold = (event: PointerEvent<HTMLTableRowElement>) => {
+    const start = hideHoldStart.current;
+    if (
+      start &&
+      (Math.abs(event.clientX - start.x) > 10 ||
+        Math.abs(event.clientY - start.y) > 10)
+    ) {
+      clearHideHold();
+    }
+  };
 
   useEffect(() => {
     if (!authLoading) {
@@ -81,6 +121,19 @@ export default function AdminDepositsPage() {
     if (!user || !isAdmin) return;
     void load();
   }, [user, isAdmin, load]);
+
+  useEffect(() => {
+    if (!hideTarget) return;
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && busyId !== hideTarget._id) {
+        setHideTarget(null);
+      }
+    };
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [hideTarget, busyId]);
+
+  useEffect(() => () => clearHideHold(), [clearHideHold]);
 
   if (authLoading || !user || !isAdmin) {
     return (
@@ -109,6 +162,31 @@ export default function AdminDepositsPage() {
       );
     } catch {
       setActionError("Failed to delete screenshot.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const hideDeposit = async () => {
+    if (!hideTarget) return;
+    const target = hideTarget;
+    setHideError(null);
+    setBusyId(target._id);
+    try {
+      const res = await fetch(`/api/admin/payments/${target._id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ adminhide: true }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setHideError(data.error || "Failed to hide deposit request.");
+        return;
+      }
+      setRequests((prev) => prev.filter((request) => request._id !== target._id));
+      setHideTarget(null);
+    } catch {
+      setHideError("Failed to hide deposit request.");
     } finally {
       setBusyId(null);
     }
@@ -236,7 +314,21 @@ export default function AdminDepositsPage() {
                         return ap - bp;
                       })
                       .map((r) => (
-                      <tr key={r._id} className="hover:bg-muted/10 transition-colors">
+                      <tr
+                        key={r._id}
+                        className="cursor-context-menu hover:bg-muted/10 transition-colors"
+                        onContextMenu={(event) => {
+                          event.preventDefault();
+                          clearHideHold();
+                          setHideError(null);
+                          setHideTarget(r);
+                        }}
+                        onPointerDown={(event) => startHideHold(event, r)}
+                        onPointerMove={moveHideHold}
+                        onPointerUp={clearHideHold}
+                        onPointerCancel={clearHideHold}
+                        onPointerLeave={clearHideHold}
+                      >
                         <td className="px-4 py-2.5">
                           <div className="flex flex-col">
                             <span className="font-semibold text-foreground">
@@ -373,6 +465,62 @@ export default function AdminDepositsPage() {
                   className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-sm font-semibold text-red-500 disabled:opacity-50"
                 >
                   {busyId === rejectTarget._id ? "Rejecting..." : "Confirm Reject"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {hideTarget && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
+            onClick={() => {
+              if (busyId !== hideTarget._id) setHideTarget(null);
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="hide-deposit-title"
+              aria-describedby="hide-deposit-description"
+              className="w-full max-w-sm rounded-xl border border-border bg-card p-5 text-card-foreground shadow-2xl"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <h2 id="hide-deposit-title" className="text-base font-semibold">
+                Permanently hide deposit request?
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {hideTarget.userId?.fullName || "Unknown"} &middot;{" "}
+                {formatInr(hideTarget.amount)}
+              </p>
+              <p
+                id="hide-deposit-description"
+                className="mt-3 text-sm leading-relaxed text-muted-foreground"
+              >
+                This removes it from the admin deposits list only. It will not
+                delete the record or change anything the client can see.
+              </p>
+              {hideError && (
+                <p className="mt-3 text-sm font-semibold text-red-500" role="alert">
+                  {hideError}
+                </p>
+              )}
+              <div className="mt-5 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setHideTarget(null)}
+                  disabled={busyId === hideTarget._id}
+                  className="rounded-md border border-border px-3 py-1.5 text-sm font-semibold text-foreground transition hover:bg-muted disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void hideDeposit()}
+                  disabled={busyId === hideTarget._id}
+                  className="rounded-md bg-[var(--gold-bright)] px-3 py-1.5 text-sm font-semibold text-[#16120a] transition hover:bg-[var(--gold-soft)] disabled:opacity-50"
+                >
+                  {busyId === hideTarget._id ? "Hiding..." : "Hide"}
                 </button>
               </div>
             </div>
