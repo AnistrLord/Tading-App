@@ -1,9 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent,
+} from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Wallet } from "lucide-react";
+import { ArrowLeft, Check, X, Wallet } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { Card, CardContent } from "@/components/ui/card";
@@ -47,10 +54,14 @@ export default function AdminDepositsPage() {
   const [rejectTarget, setRejectTarget] = useState<DepositRequest | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [rejectError, setRejectError] = useState<string | null>(null);
-  const [hideTarget, setHideTarget] = useState<DepositRequest | null>(null);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [confirmHide, setConfirmHide] = useState(false);
   const [hideError, setHideError] = useState<string | null>(null);
-  const hideHoldTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const hideHoldStart = useRef<{ x: number; y: number } | null>(null);
+  const selectionHoldTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const suppressClickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const selectionHoldStart = useRef<{ x: number; y: number } | null>(null);
+  const suppressNextRowClick = useRef(false);
 
   const isAdmin =
     user?.role === "admin" || user?.email?.toLowerCase().includes("admin");
@@ -76,37 +87,107 @@ export default function AdminDepositsPage() {
     }
   }, []);
 
-  const clearHideHold = useCallback(() => {
-    if (hideHoldTimer.current !== null) {
-      clearTimeout(hideHoldTimer.current);
-      hideHoldTimer.current = null;
+  const clearSelectionHold = useCallback(() => {
+    if (selectionHoldTimer.current !== null) {
+      clearTimeout(selectionHoldTimer.current);
+      selectionHoldTimer.current = null;
     }
-    hideHoldStart.current = null;
+    selectionHoldStart.current = null;
   }, []);
 
-  const startHideHold = (
+  const enterSelection = (request: DepositRequest) => {
+    setSelectionMode(true);
+    setSelectedIds((current) =>
+      current.includes(request._id) ? current : [...current, request._id]
+    );
+    setHideError(null);
+  };
+
+  const startSelectionHold = (
     event: PointerEvent<HTMLTableRowElement>,
     request: DepositRequest
   ) => {
-    if (event.pointerType !== "touch") return;
-    clearHideHold();
-    hideHoldStart.current = { x: event.clientX, y: event.clientY };
-    hideHoldTimer.current = setTimeout(() => {
-      hideHoldTimer.current = null;
-      hideHoldStart.current = null;
-      setHideError(null);
-      setHideTarget(request);
+    if (
+      event.target instanceof Element &&
+      event.target.closest("button, a, input, textarea, select")
+    ) {
+      return;
+    }
+    if (
+      selectionMode ||
+      event.button !== 0 ||
+      !["mouse", "touch", "pen"].includes(event.pointerType)
+    ) {
+      return;
+    }
+    clearSelectionHold();
+    selectionHoldStart.current = { x: event.clientX, y: event.clientY };
+    selectionHoldTimer.current = setTimeout(() => {
+      selectionHoldTimer.current = null;
+      selectionHoldStart.current = null;
+      suppressNextRowClick.current = true;
+      suppressClickTimer.current = setTimeout(() => {
+        suppressNextRowClick.current = false;
+        suppressClickTimer.current = null;
+      }, 1000);
+      enterSelection(request);
     }, 550);
   };
 
-  const moveHideHold = (event: PointerEvent<HTMLTableRowElement>) => {
-    const start = hideHoldStart.current;
+  const moveSelectionHold = (event: PointerEvent<HTMLTableRowElement>) => {
+    const start = selectionHoldStart.current;
     if (
       start &&
       (Math.abs(event.clientX - start.x) > 10 ||
         Math.abs(event.clientY - start.y) > 10)
     ) {
-      clearHideHold();
+      clearSelectionHold();
+    }
+  };
+
+  const handleRowClick = (
+    event: MouseEvent<HTMLTableRowElement>,
+    request: DepositRequest
+  ) => {
+    if (suppressNextRowClick.current) {
+      suppressNextRowClick.current = false;
+      if (suppressClickTimer.current !== null) {
+        clearTimeout(suppressClickTimer.current);
+        suppressClickTimer.current = null;
+      }
+      return;
+    }
+    if (!selectionMode) return;
+    if (
+      event.target instanceof Element &&
+      event.target.closest("button, a, input, textarea, select")
+    ) {
+      return;
+    }
+    if (selectedIds.includes(request._id)) {
+      const next = selectedIds.filter((id) => id !== request._id);
+      setSelectedIds(next);
+      if (next.length === 0) {
+        setSelectionMode(false);
+        setConfirmHide(false);
+        setHideError(null);
+      }
+      return;
+    }
+    setSelectedIds((current) =>
+      current.includes(request._id) ? current : [...current, request._id]
+    );
+  };
+
+  const exitSelection = () => {
+    setSelectionMode(false);
+    setSelectedIds([]);
+    setConfirmHide(false);
+    setHideError(null);
+    suppressNextRowClick.current = false;
+    if (suppressClickTimer.current !== null) {
+      clearTimeout(suppressClickTimer.current);
+      suppressClickTimer.current = null;
     }
   };
 
@@ -123,17 +204,29 @@ export default function AdminDepositsPage() {
   }, [user, isAdmin, load]);
 
   useEffect(() => {
-    if (!hideTarget) return;
+    if (!confirmHide && !selectionMode) return;
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && busyId !== hideTarget._id) {
-        setHideTarget(null);
+      if (event.key !== "Escape" || busyId !== null) return;
+      if (confirmHide) {
+        setConfirmHide(false);
+        setHideError(null);
+      } else {
+        exitSelection();
       }
     };
     window.addEventListener("keydown", handleEscape);
     return () => window.removeEventListener("keydown", handleEscape);
-  }, [hideTarget, busyId]);
+  }, [confirmHide, selectionMode, busyId]);
 
-  useEffect(() => () => clearHideHold(), [clearHideHold]);
+  useEffect(
+    () => () => {
+      clearSelectionHold();
+      if (suppressClickTimer.current !== null) {
+        clearTimeout(suppressClickTimer.current);
+      }
+    },
+    [clearSelectionHold]
+  );
 
   if (authLoading || !user || !isAdmin) {
     return (
@@ -168,25 +261,27 @@ export default function AdminDepositsPage() {
   };
 
   const hideDeposit = async () => {
-    if (!hideTarget) return;
-    const target = hideTarget;
+    if (selectedIds.length === 0) return;
+    const ids = [...selectedIds];
     setHideError(null);
-    setBusyId(target._id);
+    setBusyId("hiding-deposits");
     try {
-      const res = await fetch(`/api/admin/payments/${target._id}`, {
-        method: "PATCH",
+      const res = await fetch("/api/admin/payments/hide-deposits", {
+        method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ adminhide: true }),
+        body: JSON.stringify({ ids }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setHideError(data.error || "Failed to hide deposit request.");
+        setHideError(data.error || "Failed to hide deposit requests.");
         return;
       }
-      setRequests((prev) => prev.filter((request) => request._id !== target._id));
-      setHideTarget(null);
+      setRequests((prev) => prev.filter((request) => !ids.includes(request._id)));
+      setConfirmHide(false);
+      setSelectionMode(false);
+      setSelectedIds([]);
     } catch {
-      setHideError("Failed to hide deposit request.");
+      setHideError("Failed to hide deposit requests.");
     } finally {
       setBusyId(null);
     }
@@ -265,6 +360,39 @@ export default function AdminDepositsPage() {
           Deposit Requests
         </h1>
 
+        {selectionMode && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--gold-bright)]/30 bg-[var(--gold-bright)]/10 px-4 py-3">
+            <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[var(--gold-bright)] px-1.5 text-xs font-bold text-[#16120a]">
+                {selectedIds.length}
+              </span>
+              {selectedIds.length === 1 ? "request selected" : "requests selected"}
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={exitSelection}
+                disabled={busyId !== null}
+                aria-label="Exit selection mode"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-50"
+              >
+                <X size={17} />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setHideError(null);
+                  setConfirmHide(true);
+                }}
+                disabled={selectedIds.length === 0 || busyId !== null}
+                className="rounded-md bg-[var(--gold-bright)] px-3.5 py-2 text-sm font-semibold text-[#16120a] transition hover:bg-[var(--gold-soft)] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Hide selected
+              </button>
+            </div>
+          </div>
+        )}
+
         {actionError && (
           <p className="text-sm text-red-500 font-semibold" role="alert">
             {actionError}
@@ -316,27 +444,46 @@ export default function AdminDepositsPage() {
                       .map((r) => (
                       <tr
                         key={r._id}
-                        className="cursor-context-menu hover:bg-muted/10 transition-colors"
+                        aria-selected={selectedIds.includes(r._id)}
+                        className={`${selectionMode ? "cursor-pointer" : "cursor-context-menu"} select-none transition-colors ${
+                          selectedIds.includes(r._id)
+                            ? "bg-[var(--gold-bright)]/10 hover:bg-[var(--gold-bright)]/15"
+                            : "hover:bg-muted/10"
+                        }`}
+                        onClick={(event) => handleRowClick(event, r)}
                         onContextMenu={(event) => {
                           event.preventDefault();
-                          clearHideHold();
-                          setHideError(null);
-                          setHideTarget(r);
+                          clearSelectionHold();
+                          enterSelection(r);
                         }}
-                        onPointerDown={(event) => startHideHold(event, r)}
-                        onPointerMove={moveHideHold}
-                        onPointerUp={clearHideHold}
-                        onPointerCancel={clearHideHold}
-                        onPointerLeave={clearHideHold}
+                        onPointerDown={(event) => startSelectionHold(event, r)}
+                        onPointerMove={moveSelectionHold}
+                        onPointerUp={clearSelectionHold}
+                        onPointerCancel={clearSelectionHold}
+                        onPointerLeave={clearSelectionHold}
                       >
                         <td className="px-4 py-2.5">
-                          <div className="flex flex-col">
-                            <span className="font-semibold text-foreground">
-                              {r.userId?.fullName || "Unknown"}
-                            </span>
-                            <span className="text-xs text-muted-foreground">
-                              {r.userId?.email || "N/A"}
-                              {r.userId?.mobile ? ` · ${r.userId.mobile}` : ""}
+                          <div className="flex items-center gap-2.5">
+                            {selectionMode && (
+                              <span
+                                aria-hidden="true"
+                                className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border ${
+                                  selectedIds.includes(r._id)
+                                    ? "border-[var(--gold-bright)] bg-[var(--gold-bright)] text-[#16120a]"
+                                    : "border-border bg-background text-transparent"
+                                }`}
+                              >
+                                <Check size={13} strokeWidth={3} />
+                              </span>
+                            )}
+                            <span className="flex min-w-0 flex-col">
+                              <span className="font-semibold text-foreground">
+                                {r.userId?.fullName || "Unknown"}
+                              </span>
+                              <span className="text-xs text-muted-foreground">
+                                {r.userId?.email || "N/A"}
+                                {r.userId?.mobile ? ` · ${r.userId.mobile}` : ""}
+                              </span>
                             </span>
                           </div>
                         </td>
@@ -471,11 +618,14 @@ export default function AdminDepositsPage() {
           </div>
         )}
 
-        {hideTarget && (
+        {confirmHide && (
           <div
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
             onClick={() => {
-              if (busyId !== hideTarget._id) setHideTarget(null);
+              if (busyId === null) {
+                setConfirmHide(false);
+                setHideError(null);
+              }
             }}
           >
             <div
@@ -487,11 +637,12 @@ export default function AdminDepositsPage() {
               onClick={(event) => event.stopPropagation()}
             >
               <h2 id="hide-deposit-title" className="text-base font-semibold">
-                Permanently hide deposit request?
+                Permanently hide{" "}
+                {selectedIds.length === 1 ? "deposit request?" : "deposit requests?"}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                {hideTarget.userId?.fullName || "Unknown"} &middot;{" "}
-                {formatInr(hideTarget.amount)}
+                {selectedIds.length}{" "}
+                {selectedIds.length === 1 ? "request is" : "requests are"} selected
               </p>
               <p
                 id="hide-deposit-description"
@@ -508,8 +659,12 @@ export default function AdminDepositsPage() {
               <div className="mt-5 flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setHideTarget(null)}
-                  disabled={busyId === hideTarget._id}
+                  onClick={() => {
+                    if (busyId !== null) return;
+                    setConfirmHide(false);
+                    setHideError(null);
+                  }}
+                  disabled={busyId !== null}
                   className="rounded-md border border-border px-3 py-1.5 text-sm font-semibold text-foreground transition hover:bg-muted disabled:opacity-50"
                 >
                   Cancel
@@ -517,10 +672,12 @@ export default function AdminDepositsPage() {
                 <button
                   type="button"
                   onClick={() => void hideDeposit()}
-                  disabled={busyId === hideTarget._id}
+                  disabled={busyId !== null || selectedIds.length === 0}
                   className="rounded-md bg-[var(--gold-bright)] px-3 py-1.5 text-sm font-semibold text-[#16120a] transition hover:bg-[var(--gold-soft)] disabled:opacity-50"
                 >
-                  {busyId === hideTarget._id ? "Hiding..." : "Hide"}
+                  {busyId === "hiding-deposits"
+                    ? "Hiding..."
+                    : `Hide ${selectedIds.length}`}
                 </button>
               </div>
             </div>
