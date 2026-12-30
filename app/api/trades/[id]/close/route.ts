@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { isAuthError, requireActiveUser } from "@/lib/auth";
 import { connectToDatabase } from "@/lib/mongoose";
 import { Order } from "@/lib/models";
@@ -14,6 +14,12 @@ export async function POST(
 ) {
   const auth = await requireActiveUser(request);
   if (isAuthError(auth)) return auth;
+  if (auth.bulktrade === true) {
+    return NextResponse.json(
+      { error: "Bulk Trade", code: "BULK_TRADE_ENABLED" },
+      { status: 403 }
+    );
+  }
 
   const { id } = await params;
 
@@ -68,4 +74,11 @@ export async function POST(
     trade,
     balance: wallet.balance,
   });
+}
+
+export async function GET(request: NextRequest) {
+  const auth = await requireActiveUser(request);
+  if (isAuthError(auth)) return auth;
+
+  return NextResponse.json({ bulkTrade: auth.bulktrade === true });
 }

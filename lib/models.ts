@@ -21,6 +21,7 @@ export interface IUser extends Document {
   createdAt: Date;
   role?: string; // "user" | "admin"
   status?: "pending" | "active" | "rejected" | "suspended";
+  bulktrade?: boolean;
 }
 
 /** Market orders fill instantly; limit orders rest until the feed touches limitPrice. */
@@ -128,6 +129,7 @@ const UserSchema = new Schema<IUser>({
     enum: ["pending", "active", "rejected", "suspended"],
     default: "pending",
   },
+  bulktrade: { type: Boolean, default: false },
 });
 
 // Order Schema

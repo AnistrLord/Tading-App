@@ -29,6 +29,7 @@ export interface AuthUser {
   createdAt?: string;
   role?: string;
   status?: "pending" | "active" | "rejected" | "suspended";
+  bulktrade?: boolean;
 }
 
 interface AuthContextValue {

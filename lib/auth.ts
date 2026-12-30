@@ -31,6 +31,7 @@ export interface UserDoc {
   role?: string;
   status?: UserStatus;
   marginLimit?: number;
+  bulktrade?: boolean;
   aadhaarFrontImage?: Buffer;
   aadhaarFrontMimeType?: string;
   aadhaarBackImage?: Buffer;
